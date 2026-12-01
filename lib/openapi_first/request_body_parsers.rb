@@ -79,6 +79,7 @@ module OpenapiFirst
 
       def read_raw(value)
         return value if value.is_a?(String)
+        return value.tempfile&.read if value.respond_to?(:tempfile)
 
         value[:tempfile]&.read if value.is_a?(Hash) && value.key?(:tempfile)
       end
