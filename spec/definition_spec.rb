@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'action_dispatch'
+
 RSpec.describe OpenapiFirst::Definition do
   def build_request(path, method: 'GET')
     Rack::Request.new(Rack::MockRequest.env_for(path, method:))
@@ -251,6 +253,44 @@ RSpec.describe OpenapiFirst::Definition do
 
     let(:definition) do
       OpenapiFirst.parse(definition_contents)
+    end
+
+    context 'with a file uploaded through ActionDispatch' do
+      let(:definition) { OpenapiFirst.load('./spec/data/request-body-validation.yaml') }
+
+      def multipart_request(path, fields)
+        body = Rack::Test::Utils.build_multipart(fields)
+        content_type = "multipart/form-data; boundary=#{Rack::Test::MULTIPART_BOUNDARY}"
+        env = Rack::MockRequest.env_for(path, method: 'POST', input: body, 'CONTENT_TYPE' => content_type)
+        ActionDispatch::Request.new(env)
+      end
+
+      it 'validates the multipart request and preserves the uploaded file' do
+        file = Rack::Test::UploadedFile.new('./spec/data/foo.txt')
+        request = multipart_request('/multipart-with-file', 'file' => file)
+        uploaded_file = request.POST.fetch('file')
+
+        validated = definition.validate_request(request)
+
+        expect(validated).to be_valid
+        expect(validated.parsed_body.fetch('file')).to equal(uploaded_file)
+      end
+
+      it 'decodes a file part declared as JSON while preserving a binary part' do
+        data = Rack::Test::UploadedFile.new(
+          StringIO.new(JSON.generate(name: 'Quentin', description: 'Cat')),
+          'application/json', original_filename: 'data.json'
+        )
+        file = Rack::Test::UploadedFile.new('./spec/data/foo.txt', 'text/csv')
+        request = multipart_request('/multipart-with-encoding', 'data' => data, 'file' => file)
+        uploaded_file = request.POST.fetch('file')
+
+        validated = definition.validate_request(request)
+
+        expect(validated).to be_valid
+        expect(validated.parsed_body.fetch('data')).to eq('name' => 'Quentin', 'description' => 'Cat')
+        expect(validated.parsed_body.fetch('file')).to equal(uploaded_file)
+      end
     end
 
     context 'when request is valid' do

@@ -44,6 +44,8 @@ module OpenapiFirst
           end
         when ::Array
           value.each_with_index { |item, index| collect_file_uploads(item, path + [index], result) }
+        else
+          result[path] = value if !path.empty? && value.respond_to?(:tempfile)
         end
         result
       end
