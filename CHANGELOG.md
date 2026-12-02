@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fix: Multipart file uploads validate with an `ActionDispatch::Request` (Rails), including file parts that the `encoding` declares as JSON. Rails turns uploads into `ActionDispatch::Http::UploadedFile` objects, which were validated as objects instead of binary strings.
+- Fix: Multipart file uploads validate with an `ActionDispatch::Request` (Rails), including file parts that the `encoding` declares as JSON and nested multipart fields named `tempfile`.
 
 ## 4.5.0
 

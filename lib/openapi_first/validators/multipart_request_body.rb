@@ -37,7 +37,7 @@ module OpenapiFirst
       def collect_file_uploads(value, path = [], result = {})
         case value
         when ::Hash
-          if value.key?(:tempfile)
+          if value.instance_of?(::Hash) && value.key?(:tempfile)
             result[path] = value
           else
             value.each { |key, item| collect_file_uploads(item, path + [key], result) }
