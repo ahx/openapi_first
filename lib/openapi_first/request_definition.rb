@@ -114,8 +114,4 @@ module OpenapiFirst
       RequestBodyParsers[content_type, { encoding: encoding || {} }]
     end
   end
-
-  # @deprecated Use {RequestDefinition}
-  Request = RequestDefinition
-  deprecate_constant :Request
 end

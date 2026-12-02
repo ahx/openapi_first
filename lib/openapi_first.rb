@@ -97,6 +97,14 @@ module OpenapiFirst
     contents['paths'].filter!(&->(key, _) { only.call(key) }) if only
     Definition.new(contents, filepath, path_prefix, &)
   end
+
+  # @deprecated Use {RequestDefinition}
+  Request = RequestDefinition
+  deprecate_constant :Request
+
+  # @deprecated Use {ResponseDefinition}
+  Response = ResponseDefinition
+  deprecate_constant :Response
 end
 
 require_relative 'openapi_first/error_response'

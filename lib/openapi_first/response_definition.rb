@@ -41,8 +41,4 @@ module OpenapiFirst
       ValidatedResponse.new(response, parsed_values:, error:, response_definition: self)
     end
   end
-
-  # @deprecated Use {ResponseDefinition}
-  Response = ResponseDefinition
-  deprecate_constant :Response
 end
