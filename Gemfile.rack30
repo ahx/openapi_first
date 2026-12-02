@@ -11,6 +11,7 @@ group :test, :development do
   gem 'benchmark'
   gem 'bundler'
   gem 'minitest'
+  gem 'ostruct'
   gem 'rack-test'
   gem 'rails'
   gem 'rake'

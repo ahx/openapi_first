@@ -10,6 +10,8 @@ group :test, :development do
   gem 'benchmark'
   gem 'bundler'
   gem 'minitest'
+  gem 'mutex_m'
+  gem 'ostruct'
   gem 'rack-test'
   gem 'rails', '~> 6.1'
   gem 'rake'
@@ -18,4 +20,5 @@ group :test, :development do
   gem 'rubocop-performance'
   gem 'simplecov'
   gem 'sinatra'
+  gem 'uri'
 end
