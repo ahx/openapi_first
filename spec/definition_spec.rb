@@ -259,16 +259,19 @@ RSpec.describe OpenapiFirst::Definition do
     context 'with a Rails request' do
       let(:definition) { OpenapiFirst.load('./spec/data/request-body-validation.yaml') }
 
+      def rails_multipart_request(path, fields)
+        body = Rack::Test::Utils.build_multipart(fields)
+        content_type = "multipart/form-data; boundary=#{Rack::Test::MULTIPART_BOUNDARY}"
+        ActionDispatch::Request.new(Rack::MockRequest.env_for(path, method: 'POST', input: body, 'CONTENT_TYPE' => content_type))
+      end
+
       it 'validates a Rails multipart request with a JSON-encoded part and a binary file' do
         data = Rack::Test::UploadedFile.new(
           StringIO.new(JSON.generate(name: 'Quentin', description: 'Cat')),
           'application/json', original_filename: 'data.json'
         )
         file = Rack::Test::UploadedFile.new('./spec/data/foo.txt', 'text/csv')
-        body = Rack::Test::Utils.build_multipart('data' => data, 'file' => file)
-        content_type = "multipart/form-data; boundary=#{Rack::Test::MULTIPART_BOUNDARY}"
-        env = Rack::MockRequest.env_for('/multipart-with-encoding', method: 'POST', input: body, 'CONTENT_TYPE' => content_type)
-        request = ActionDispatch::Request.new(env)
+        request = rails_multipart_request('/multipart-with-encoding', 'data' => data, 'file' => file)
         uploaded_file = request.POST.fetch('file')
 
         validated = definition.validate_request(request)
@@ -276,6 +279,16 @@ RSpec.describe OpenapiFirst::Definition do
         expect(validated).to be_valid
         expect(validated.parsed_body.fetch('data')).to eq('name' => 'Quentin', 'description' => 'Cat')
         expect(validated.parsed_body.fetch('file')).to equal(uploaded_file)
+      end
+
+      it 'validates a nested field named tempfile as a regular field' do
+        avatar = Rack::Test::UploadedFile.new('./spec/data/foo.txt')
+        request = rails_multipart_request('/nested-multipart-with-file', 'user' => { 'tempfile' => 'x', 'avatar' => avatar })
+
+        validated = definition.validate_request(request)
+
+        expect(validated).to be_valid
+        expect(validated.parsed_body.dig('user', 'tempfile')).to eq('x')
       end
     end
 
