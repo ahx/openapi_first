@@ -38,14 +38,14 @@ module OpenapiFirst
         case value
         when ::Hash
           if value.key?(:tempfile)
-            result[path] = value unless path.empty?
+            result[path] = value
           else
             value.each { |key, item| collect_file_uploads(item, path + [key], result) }
           end
         when ::Array
           value.each_with_index { |item, index| collect_file_uploads(item, path + [index], result) }
         else
-          result[path] = value if !path.empty? && value.respond_to?(:tempfile)
+          result[path] = value if value.respond_to?(:tempfile)
         end
         result
       end
