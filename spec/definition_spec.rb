@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'logger'
+require 'action_dispatch'
+
 RSpec.describe OpenapiFirst::Definition do
   def build_request(path, method: 'GET')
     Rack::Request.new(Rack::MockRequest.env_for(path, method:))
@@ -251,6 +254,29 @@ RSpec.describe OpenapiFirst::Definition do
 
     let(:definition) do
       OpenapiFirst.parse(definition_contents)
+    end
+
+    context 'with a Rails request' do
+      let(:definition) { OpenapiFirst.load('./spec/data/request-body-validation.yaml') }
+
+      it 'validates a Rails multipart request with a JSON-encoded part and a binary file' do
+        data = Rack::Test::UploadedFile.new(
+          StringIO.new(JSON.generate(name: 'Quentin', description: 'Cat')),
+          'application/json', original_filename: 'data.json'
+        )
+        file = Rack::Test::UploadedFile.new('./spec/data/foo.txt', 'text/csv')
+        body = Rack::Test::Utils.build_multipart('data' => data, 'file' => file)
+        content_type = "multipart/form-data; boundary=#{Rack::Test::MULTIPART_BOUNDARY}"
+        env = Rack::MockRequest.env_for('/multipart-with-encoding', method: 'POST', input: body, 'CONTENT_TYPE' => content_type)
+        request = ActionDispatch::Request.new(env)
+        uploaded_file = request.POST.fetch('file')
+
+        validated = definition.validate_request(request)
+
+        expect(validated).to be_valid
+        expect(validated.parsed_body.fetch('data')).to eq('name' => 'Quentin', 'description' => 'Cat')
+        expect(validated.parsed_body.fetch('file')).to equal(uploaded_file)
+      end
     end
 
     context 'when request is valid' do

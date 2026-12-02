@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: Multipart file uploads validate with an `ActionDispatch::Request` (Rails), including file parts that the `encoding` declares as JSON. Rails turns uploads into `ActionDispatch::Http::UploadedFile` objects, which were validated as objects instead of binary strings.
+
 ## 4.5.0
 
 - Changed: Renamed internal `OpenapiFirst::Request` to `OpenapiFirst::RequestDefinition` and `OpenapiFirst::Response` to `OpenapiFirst::ResponseDefinition`. These are the objects returned by `ValidatedRequest#request_definition` and `ValidatedResponse#response_definition`. The old constants still work, but are deprecated and will be removed in the next major version.
