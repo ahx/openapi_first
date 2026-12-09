@@ -758,6 +758,71 @@ RSpec.describe OpenapiFirst::Definition do
     end
   end
 
+  describe '#operations' do
+    let(:definition) { OpenapiFirst.load('./spec/data/train-travel-api/openapi.yaml') }
+
+    it 'returns one operation per path and request method' do
+      operations = definition.operations.map { "#{_1.request_method} #{_1.path}" }
+      expect(operations).to match_array ['GET /stations', 'GET /trips', 'GET /bookings', 'POST /bookings', 'GET /bookings/{bookingId}', 'DELETE /bookings/{bookingId}', 'POST /bookings/{bookingId}/payment']
+    end
+  end
+
+  describe '#operation' do
+    let(:definition) { OpenapiFirst.load('./spec/data/petstore.yaml') }
+
+    it 'returns the operation with the given operationId' do
+      expect(definition.operation('showPetById')).to have_attributes(request_method: 'GET', path: '/pets/{petId}')
+    end
+
+    it 'accepts a Symbol' do
+      expect(definition.operation(:showPetById).operation_id).to eq('showPetById')
+    end
+
+    it 'finds an operation whose operationId is not a String in the document' do
+      numeric = OpenapiFirst.parse({
+                                     'openapi' => '3.1.0',
+                                     'info' => { 'title' => 'Numeric', 'version' => '1' },
+                                     'paths' => { '/things' => { 'get' => { 'operationId' => 123,
+                                                                            'responses' => { '200' => { 'description' => 'OK' } } } } }
+                                   })
+      expect(numeric.operation(123)).to have_attributes(operation_id: '123', path: '/things')
+    end
+
+    it 'raises ArgumentError for an unknown operationId, listing the defined operationIds' do
+      expect { definition.operation('unknownOperation') }
+        .to raise_error(ArgumentError, /unknownOperation.*Defined operationIds are: listPets, createPets, showPetById/)
+    end
+
+    it 'suggests the closest operationId for a typo' do
+      expect { definition.operation(:listPet) }.to raise_error(ArgumentError, /Did you mean "listPets"\?/)
+    end
+
+    it 'returns the operation of the matched request definition' do
+      validated = definition.validate_request(build_request('/pets/42'))
+      expect(validated.operation).to be(definition.operation('showPetById'))
+    end
+  end
+
+  context 'when two operations share an operationId' do
+    let(:duplicate) { './spec/data/duplicate-operation-id.yaml' }
+
+    let(:message) do
+      'operationId "listThings" is used for GET /pets and GET /things in ' \
+        './spec/data/duplicate-operation-id.yaml. operationIds must be unique.'
+    end
+
+    it 'warns when loading' do
+      expect { OpenapiFirst.load(duplicate) }.to output("#{message}\n").to_stderr
+    end
+
+    it 'raises when looking up the duplicated operationId' do
+      definition = nil
+      expect { definition = OpenapiFirst.load(duplicate) }.to output.to_stderr
+
+      expect { definition.operation(:listThings) }.to raise_error(OpenapiFirst::Error, message)
+    end
+  end
+
   describe '#path_for' do
     let(:definition) { OpenapiFirst.load('./spec/data/petstore.yaml') }
 

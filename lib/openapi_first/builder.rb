@@ -8,6 +8,7 @@ require_relative 'response_header'
 require_relative 'parameter'
 require_relative 'parameters_parser'
 require_relative 'query_string_parser'
+require_relative 'operation'
 require_relative 'request_definition'
 require_relative 'response_definition'
 require_relative 'schema/hash'
@@ -20,13 +21,6 @@ module OpenapiFirst
   class Builder
     REQUEST_METHODS = %w[get head post put patch delete trace options query].freeze
 
-    # Builds a router from a resolved OpenAPI document.
-    # @param contents [Hash] The OpenAPI document Hash.
-    # @param config [OpenapiFirst::Configuration] The configuration object.
-    def self.build_router(contents, filepath:, config:)
-      new(contents, filepath:, config:).router
-    end
-
     def initialize(contents, filepath:, config:)
       @config = config
       meta_schema = detect_meta_schema(contents, filepath)
@@ -37,6 +31,34 @@ module OpenapiFirst
     end
 
     attr_reader :config
+
+    def router
+      router = OpenapiFirst::Router.new
+      operations.each do |operation|
+        register_operation(router, operation)
+      end
+      router
+    end
+
+    def operations
+      @operations ||= build_operations.freeze
+    end
+
+    private
+
+    def build_operations
+      @contents.fetch('paths').flat_map do |path, path_item_object|
+        path_parameters = path_item_object['parameters'] || []
+        standard = path_item_object.resolved.keys.intersection(REQUEST_METHODS).map do |request_method|
+          build_operation(path:, request_method:, operation_object: path_item_object[request_method], path_parameters:)
+        end
+        additional = path_item_object['additionalOperations']&.map do |request_method, operation_object|
+          build_operation(path:, request_method: request_method.downcase, operation_object:, path_parameters:)
+        end
+        [*standard, *additional]
+      end
+    end
+
     private attr_reader :schemer_configuration, :file_loader
 
     def build_schemer_config(filepath:, meta_schema:)
@@ -73,50 +95,28 @@ module OpenapiFirst
       document.fetch('jsonSchemaDialect') { JSONSchemer::OpenAPI31::BASE_URI.to_s }
     end
 
-    def router
-      router = OpenapiFirst::Router.new
-      @contents.fetch('paths').each do |path, path_item_object|
-        path_parameters = path_item_object['parameters'] || []
-        path_item_object.resolved.keys.intersection(REQUEST_METHODS).map do |request_method|
-          operation_object = path_item_object[request_method]
-          register_operation(router, path:, request_method:, operation_object:, path_parameters:)
-        end
-
-        path_item_object['additionalOperations']&.each do |request_method, operation_object|
-          register_operation(router, path:, request_method: request_method.downcase,
-                                     operation_object:, path_parameters:)
-        end
-      end
-      router
-    end
-
-    def register_operation(router, path:, request_method:, operation_object:, path_parameters:)
+    def build_operation(path:, request_method:, operation_object:, path_parameters:)
       operation_parameters = operation_object['parameters'] || []
       parameters = parse_parameters(operation_parameters.chain(path_parameters))
 
-      build_requests(path:, request_method:, operation_object:,
-                     parameters:).each do |request|
-        router.add_request(
-          request,
-          request_method:,
-          path:,
-          content_type: request.content_type,
-          allow_empty_content: request.allow_empty_content?
-        )
-        register_responses(router, request:, path:, request_method:,
-                                   responses: operation_object['responses'])
+      Operation.new(path:, request_method: request_method.upcase,
+                    operation_object: operation_object.resolved) do |operation|
+        requests = build_requests(path:, request_method:, operation_object:, operation:, parameters:).freeze
+        responses = build_responses(request: requests.last, responses: operation_object['responses']).freeze
+        [requests, responses]
       end
     end
 
-    def register_responses(router, request:, path:, request_method:, responses:)
-      build_responses(request:, responses:).each do |response|
-        router.add_response(
-          response,
-          request_method:,
-          path:,
-          status: response.status,
-          response_content_type: response.content_type
-        )
+    def register_operation(router, operation)
+      request_method = operation.request_method
+      path = operation.path
+      operation.requests.each do |request|
+        router.add_request(request, request_method:, path:, content_type: request.content_type,
+                                    allow_empty_content: request.allow_empty_content?)
+      end
+      operation.responses.each do |response|
+        router.add_response(response, request_method:, path:, status: response.status,
+                                      response_content_type: response.content_type)
       end
     end
 
@@ -166,13 +166,10 @@ module OpenapiFirst
                                 after_property_validation: config.after_request_parameter_property_validation)
     end
 
-    def build_requests(path:, request_method:, operation_object:, parameters:) # rubocop:disable Metrics/MethodLength
+    def build_requests(path:, request_method:, operation_object:, operation:, parameters:)
       content_objects = operation_object.dig('requestBody', 'content')
-      if content_objects.nil?
-        return [
-          request_without_body(path:, request_method:, parameters:, operation_object:)
-        ]
-      end
+      return [request_without_body(path:, request_method:, parameters:, operation:)] if content_objects.nil?
+
       required_body = operation_object['requestBody']&.resolved&.fetch('required', false) == true
       content_objects.map do |content_type, content_object|
         content_schema = content_object['schema']&.schema(
@@ -181,7 +178,7 @@ module OpenapiFirst
         )
         encoding = content_object['encoding']&.resolved
         RequestDefinition.new(path:, request_method:, parameters:,
-                              operation_object: operation_object.resolved,
+                              operation:,
                               content_type:,
                               content_schema:,
                               encoding:,
@@ -190,9 +187,9 @@ module OpenapiFirst
       end
     end
 
-    def request_without_body(path:, request_method:, parameters:, operation_object:)
+    def request_without_body(path:, request_method:, parameters:, operation:)
       RequestDefinition.new(path:, request_method:, parameters:,
-                            operation_object: operation_object.resolved,
+                            operation:,
                             content_type: nil,
                             content_schema: nil,
                             encoding: nil,
@@ -201,7 +198,7 @@ module OpenapiFirst
     end
 
     def build_responses(responses:, request:)
-      return [] unless responses
+      return [] unless responses && request
 
       responses.flat_map do |status, response_object|
         headers = build_response_headers(response_object['headers'])
