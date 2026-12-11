@@ -46,10 +46,16 @@ module OpenapiFirst
           def route_status(route)
             return :skipped if route.skipped?
             return :request_problem if route.tracked_requests.none?(&:finished?)
-            return :responses_problem if uncovered_responses?(route)
-            return :query_parameters_problem if uncovered_query_parameters?(route)
+            return :problem if uncovered_responses?(route) || uncovered_query_parameters?(route)
 
             :ok
+          end
+
+          def route_problems_summary(route)
+            parts = []
+            parts << "#{uncovered_responses_count(route)} response(s)" if uncovered_responses?(route)
+            parts << "#{uncovered_query_parameters_count(route)} query param(s)" if uncovered_query_parameters?(route)
+            "#{parts.join(', ')} not covered"
           end
 
           def route_class(route)
@@ -62,8 +68,16 @@ module OpenapiFirst
             route.tracked_responses.count { |r| !r.finished? }
           end
 
+          def covered_responses_count(route)
+            route.tracked_responses.count(&:finished?)
+          end
+
           def uncovered_query_parameters_count(route)
             route.tracked_query_parameters.count { |p| !p.finished? }
+          end
+
+          def covered_query_parameters_count(route)
+            route.tracked_query_parameters.count(&:finished?)
           end
 
           def request_items(route)

@@ -167,7 +167,7 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
       html, = run_reporter(build_result(plan))
       expect(html).to include('class="route is-covered"')
       expect(html).not_to include('response(s) not covered')
-      expect(html).to include('1 response(s) skipped')
+      expect(html).to include('1 skipped')
     end
 
     it 'warns that a request was skipped entirely' do
@@ -239,10 +239,11 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
       plan.track_response(covered_pets_response)
       html, = run_reporter(build_result(plan))
 
-      expect(html).to include('✅ ?species')
-      expect(html).to include('❌ ?limit')
+      expect(html).to include('Query parameters (1/2 covered)')
+      expect(html).to include('?species')
+      expect(html).to include('?limit')
       expect(html).to include('Query parameter not covered')
-      expect(html).to include('1 query parameter(s) not covered')
+      expect(html).to include('1 query param(s) not covered')
     end
 
     context 'when query_parameter_coverage is off' do
@@ -255,7 +256,7 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
 
         expect(html).to include('?species')
         expect(html).to include('?limit')
-        expect(html).not_to include('query parameter(s) not covered')
+        expect(html).not_to include('query param(s) not covered')
       end
     end
 

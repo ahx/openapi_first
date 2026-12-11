@@ -43,34 +43,19 @@
         <span class="request-status skipped">Skipped</span>
         <% elsif status == :request_problem -%>
         <span class="request-status problem">❌ <span class="problem"><%= h explain_unfinished_request(route.tracked_requests.first) %></span></span>
-        <% elsif status == :responses_problem -%>
-        <span class="response-summary problem">⚠️ <%= uncovered_responses_count(route) %> response(s) not covered</span>
-        <% elsif status == :query_parameters_problem -%>
-        <span class="response-summary problem">⚠️ <%= uncovered_query_parameters_count(route) %> query parameter(s) not covered</span>
+        <% elsif status == :problem -%>
+        <span class="response-summary problem">⚠️ <%= h route_problems_summary(route) %></span>
         <% else -%>
         <span class="request-status covered">✅</span>
         <% end -%>
         <% if route.skipped_responses.any? && status != :skipped -%>
-        <span class="response-summary skipped"><%= route.skipped_responses.count %> response(s) skipped</span>
-        <% end -%>
-        <% if (label = route.summary) -%>
-        <span class="operation-label"><%= h label %></span>
-        <% end -%>
-        <% unless query_parameters.empty? -%>
-        <span class="query-params">
-          <% query_parameters.each do |param| -%>
-          <% if param.skipped? -%>
-          <span class="query-param skipped">?<%= h param.name %></span>
-          <% elsif param.finished? -%>
-          <span class="query-param covered">✅ ?<%= h param.name %></span>
-          <% else -%>
-          <span class="query-param uncovered" title="Query parameter not covered">❌ ?<%= h param.name %></span>
-          <% end -%>
-          <% end -%>
-        </span>
+        <span class="response-summary skipped"><%= route.skipped_responses.count %> skipped</span>
         <% end -%>
       </summary>
       <div class="route-content">
+        <% if (label = route.summary) -%>
+        <div class="operation-label"><%= h label %></div>
+        <% end -%>
         <% unless requests.empty? -%>
         <ul class="tasks">
           <% requests.each do |request| -%>
@@ -94,31 +79,67 @@
           <% end -%>
         </ul>
         <% end -%>
+        <% unless query_parameters.empty? -%>
+        <details class="task-group query-parameters">
+          <summary>
+            Query parameters (<%= covered_query_parameters_count(route) %>/<%= route.tracked_query_parameters.size %> covered)
+          </summary>
+          <ul class="tasks query-parameters">
+            <% query_parameters.each do |param| -%>
+            <% if param.skipped? -%>
+            <li class="skipped">
+              <span class="query-param">?<%= h param.name %></span>
+              <span class="skipped-note">Skipped</span>
+            </li>
+            <% elsif param.finished? -%>
+            <li class="covered">
+              <span>✅</span>
+              <span class="query-param">?<%= h param.name %></span>
+            </li>
+            <% else -%>
+            <li class="uncovered">
+              <span><%= route.query_parameter_coverage ? '❌' : '•' %></span>
+              <span class="query-param">?<%= h param.name %></span>
+              <span class="<%= route.query_parameter_coverage ? 'problem' : 'note' %>">Query parameter not covered</span>
+            </li>
+            <% end -%>
+            <% end -%>
+          </ul>
+        </details>
+        <% end -%>
         <% unless responses.empty? -%>
-        <ul class="tasks responses">
-          <% responses.each do |response| -%>
-          <% if response.skipped? -%>
-          <li class="skipped">
-            <span class="status"><%= h response.status %></span>
-            <% if response.content_type -%><span class="content-type"><%= h response.content_type %></span><% end -%>
-            <span class="skipped-note">Skipped</span>
-          </li>
-          <% elsif response.finished? -%>
-          <li class="covered">
-            <span>✅</span>
-            <span class="status"><%= h response.status %></span>
-            <% if response.content_type -%><span class="content-type"><%= h response.content_type %></span><% end -%>
-          </li>
-          <% else -%>
-          <li class="uncovered">
-            <span>❌</span>
-            <span class="status"><%= h response.status %></span>
-            <% if response.content_type -%><span class="content-type"><%= h response.content_type %></span><% end -%>
-            <span class="problem"><%= h explain_unfinished_response(response, request_made: any_request_made?(route)) %></span>
-          </li>
-          <% end -%>
-          <% end -%>
-        </ul>
+        <details class="task-group responses">
+          <summary>
+            Responses (<%= covered_responses_count(route) %>/<%= route.tracked_responses.size %> covered)
+            <% if route.skipped_responses.any? -%>
+            <span class="skipped-note"><%= route.skipped_responses.count %> skipped</span>
+            <% end -%>
+          </summary>
+          <ul class="tasks responses">
+            <% responses.each do |response| -%>
+            <% if response.skipped? -%>
+            <li class="skipped">
+              <span class="status"><%= h response.status %></span>
+              <% if response.content_type -%><span class="content-type"><%= h response.content_type %></span><% end -%>
+              <span class="skipped-note">Skipped</span>
+            </li>
+            <% elsif response.finished? -%>
+            <li class="covered">
+              <span>✅</span>
+              <span class="status"><%= h response.status %></span>
+              <% if response.content_type -%><span class="content-type"><%= h response.content_type %></span><% end -%>
+            </li>
+            <% else -%>
+            <li class="uncovered">
+              <span>❌</span>
+              <span class="status"><%= h response.status %></span>
+              <% if response.content_type -%><span class="content-type"><%= h response.content_type %></span><% end -%>
+              <span class="problem"><%= h explain_unfinished_response(response, request_made: any_request_made?(route)) %></span>
+            </li>
+            <% end -%>
+            <% end -%>
+          </ul>
+        </details>
         <% end -%>
       </div>
     </details>
