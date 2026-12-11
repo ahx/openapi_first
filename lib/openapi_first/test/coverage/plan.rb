@@ -3,6 +3,7 @@
 require_relative 'route_task'
 require_relative 'response_task'
 require_relative 'request_task'
+require_relative 'query_parameter_task'
 
 module OpenapiFirst
   module Test
@@ -80,14 +81,30 @@ module OpenapiFirst
         end
 
         def add_route(request_method:, path:, requests:, responses:, skipped: false, skip_response: nil)
-          request_tasks = requests.to_a.map { |request| add_task RequestTask.new(request, skipped:) }
+          request_defs = requests.to_a
+          query_parameters = build_query_parameter_tasks(request_defs, request_method:, path:, skipped:)
+          query_parameters_by_name = query_parameters.to_h { |task| [task.name, task] }
+          request_tasks = request_defs.map do |request|
+            add_task RequestTask.new(request, skipped:, query_parameters: query_parameters_by_name)
+          end
           response_tasks = responses.to_a.map do |response|
             add_task ResponseTask.new(response, skipped: skipped || (skip_response ? skip_response[response] : false))
           end
-          @routes << RouteTask.new(path:, request_method:, requests: request_tasks, responses: response_tasks)
+          @routes << RouteTask.new(path:, request_method:, requests: request_tasks, responses: response_tasks,
+                                   query_parameters:)
         end
 
         private
+
+        def build_query_parameter_tasks(request_defs, request_method:, path:, skipped:)
+          request_defs
+            .flat_map(&:parameters)
+            .select { |param| param.location == 'query' }
+            .uniq(&:name)
+            .map do |param|
+              add_task QueryParameterTask.new(param, key: "#{request_method.upcase} #{path}?#{param.name}", skipped:)
+            end
+        end
 
         def add_task(task)
           index[task.key] = task unless task.skipped?

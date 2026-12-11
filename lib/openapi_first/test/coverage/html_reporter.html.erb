@@ -33,6 +33,7 @@
     <% visible_routes(plan).each do |route| -%>
     <% requests = request_items(route) -%>
     <% responses = response_items(route) -%>
+    <% query_parameters = query_parameter_items(route) -%>
     <details class="route <%= route_class(route) %>"<%= ' open' if any_request_made?(route) && !route.finished? %>>
       <summary>
         <span class="method"><%= h route.request_method.upcase %></span>
@@ -44,6 +45,8 @@
         <span class="request-status problem">❌ <span class="problem"><%= h explain_unfinished_request(route.tracked_requests.first) %></span></span>
         <% elsif status == :responses_problem -%>
         <span class="response-summary problem">⚠️ <%= uncovered_responses_count(route) %> response(s) not covered</span>
+        <% elsif status == :query_parameters_problem -%>
+        <span class="response-summary problem">⚠️ <%= uncovered_query_parameters_count(route) %> query parameter(s) not covered</span>
         <% else -%>
         <span class="request-status covered">✅</span>
         <% end -%>
@@ -73,6 +76,29 @@
             <span>❌</span>
             <% if request.content_type -%><span class="content-type"><%= h request.content_type %></span><% end -%>
             <span class="problem"><%= h explain_unfinished_request(request) %></span>
+          </li>
+          <% end -%>
+          <% end -%>
+        </ul>
+        <% end -%>
+        <% unless query_parameters.empty? -%>
+        <ul class="tasks query-parameters">
+          <% query_parameters.each do |param| -%>
+          <% if param.skipped? -%>
+          <li class="skipped">
+            <span class="query-param">?<%= h param.name %></span>
+            <span class="skipped-note">Skipped</span>
+          </li>
+          <% elsif param.finished? -%>
+          <li class="covered">
+            <span>✅</span>
+            <span class="query-param">?<%= h param.name %></span>
+          </li>
+          <% else -%>
+          <li class="uncovered">
+            <span>❌</span>
+            <span class="query-param">?<%= h param.name %></span>
+            <span class="problem">Query parameter not covered!</span>
           </li>
           <% end -%>
           <% end -%>

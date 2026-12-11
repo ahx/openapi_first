@@ -68,7 +68,8 @@ module OpenapiFirst
             oad.key,
             CoveredRequest.new(
               key: request.request_definition.key,
-              error: request.error
+              error: request.error,
+              query_parameters: request.parsed_query.keys
             )
           )
         end
