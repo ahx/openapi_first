@@ -9,9 +9,9 @@ module OpenapiFirst
       class Tracker
         attr_reader :plans_by_key
 
-        def initialize(definitions, skip_response: nil, skip_route: nil)
+        def initialize(definitions, skip_response: nil, skip_route: nil, query_parameter_coverage: false)
           @plans_by_key = definitions.values.to_h do |oad|
-            plan = Plan.for(oad, skip_response:, skip_route:)
+            plan = Plan.for(oad, skip_response:, skip_route:, query_parameter_coverage:)
             [oad.key, plan]
           end
         end

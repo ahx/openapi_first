@@ -20,6 +20,12 @@ RSpec.describe OpenapiFirst::Test::Configuration do
     end
   end
 
+  describe 'query_parameter_coverage' do
+    it 'defaults to false' do
+      expect(configuration.query_parameter_coverage).to eq(false)
+    end
+  end
+
   describe 'coverage_reporter' do
     it 'defaults to HtmlReporter' do
       expect(configuration.coverage_reporter).to eq(OpenapiFirst::Test::Coverage::HtmlReporter)

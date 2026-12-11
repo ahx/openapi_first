@@ -19,6 +19,7 @@ module OpenapiFirst
         @ignore_unknown_requests = false
         @ignore_request_error = nil
         @ignore_response_error = nil
+        @query_parameter_coverage = false
         @logger = Logger.new($stdout)
       end
 
@@ -37,6 +38,12 @@ module OpenapiFirst
       attr_accessor :coverage_reporter, :coverage_reporter_options, :response_raise_error,
                     :ignore_unknown_requests, :ignore_unknown_response_status, :minimum_coverage, :logger
       attr_reader :report_coverage, :ignored_unknown_status
+
+      # @!attribute [rw] query_parameter_coverage
+      #   Whether query parameters count toward coverage (default: false). When false they are
+      #   listed in the reports, but do not affect coverage, `minimum_coverage` or whether a route is covered.
+      #   @return [Boolean]
+      attr_accessor :query_parameter_coverage
 
       # Set ignored unknown status codes.
       # @param [Array<Integer>] status Status codes that are okay not to cover in an OAD

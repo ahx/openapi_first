@@ -56,6 +56,19 @@
         <% if (label = route.summary) -%>
         <span class="operation-label"><%= h label %></span>
         <% end -%>
+        <% unless query_parameters.empty? -%>
+        <span class="query-params">
+          <% query_parameters.each do |param| -%>
+          <% if param.skipped? -%>
+          <span class="query-param skipped">?<%= h param.name %></span>
+          <% elsif param.finished? -%>
+          <span class="query-param covered">✅ ?<%= h param.name %></span>
+          <% else -%>
+          <span class="query-param uncovered" title="Query parameter not covered">❌ ?<%= h param.name %></span>
+          <% end -%>
+          <% end -%>
+        </span>
+        <% end -%>
       </summary>
       <div class="route-content">
         <% unless requests.empty? -%>
@@ -76,29 +89,6 @@
             <span>❌</span>
             <% if request.content_type -%><span class="content-type"><%= h request.content_type %></span><% end -%>
             <span class="problem"><%= h explain_unfinished_request(request) %></span>
-          </li>
-          <% end -%>
-          <% end -%>
-        </ul>
-        <% end -%>
-        <% unless query_parameters.empty? -%>
-        <ul class="tasks query-parameters">
-          <% query_parameters.each do |param| -%>
-          <% if param.skipped? -%>
-          <li class="skipped">
-            <span class="query-param">?<%= h param.name %></span>
-            <span class="skipped-note">Skipped</span>
-          </li>
-          <% elsif param.finished? -%>
-          <li class="covered">
-            <span>✅</span>
-            <span class="query-param">?<%= h param.name %></span>
-          </li>
-          <% else -%>
-          <li class="uncovered">
-            <span>❌</span>
-            <span class="query-param">?<%= h param.name %></span>
-            <span class="problem">Query parameter not covered!</span>
           </li>
           <% end -%>
           <% end -%>

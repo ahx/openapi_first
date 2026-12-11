@@ -137,6 +137,24 @@ RSpec.describe OpenapiFirst::Test do
       expect(described_class::Coverage.result.plans.first.tasks.count).to eq(2)
     end
 
+    it 'counts uncovered query parameters only with query_parameter_coverage' do
+      coverage_after_request = lambda do |query_parameter_coverage|
+        described_class.uninstall
+        described_class::Coverage.reset
+        described_class.setup do |test|
+          test.register('./spec/data/petstore.yaml')
+          test.query_parameter_coverage = query_parameter_coverage unless query_parameter_coverage.nil?
+        end
+        definition = described_class.definitions[:default]
+        request = definition.validate_request(Rack::Request.new(Rack::MockRequest.env_for('/pets')))
+        described_class::Coverage.track_request(request, definition)
+        described_class::Coverage.result.coverage
+      end
+
+      expect(coverage_after_request.call(true)).to be < coverage_after_request.call(nil)
+      expect(coverage_after_request.call(false)).to eq(coverage_after_request.call(nil))
+    end
+
     it 'can skip_coverage for whole routes' do
       described_class.setup do |test|
         test.register('./spec/data/petstore.yaml')

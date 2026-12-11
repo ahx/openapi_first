@@ -73,7 +73,7 @@ RSpec.describe(OpenapiFirst::Test::Coverage::Plan) do
     end
 
     let(:oad) { OpenapiFirst.parse(spec, filepath: 'items.yaml') }
-    let(:plan) { described_class.for(oad) }
+    let(:plan) { described_class.for(oad, query_parameter_coverage: true) }
     let(:get_route) { plan.routes.find { |r| r.request_method == 'GET' } }
     let(:post_route) { plan.routes.find { |r| r.request_method == 'POST' } }
 
@@ -152,7 +152,7 @@ RSpec.describe(OpenapiFirst::Test::Coverage::Plan) do
     end
 
     it('marks query parameters as skipped and does not track them when the route is skipped') do
-      skipped_plan = described_class.for(oad, skip_route: ->(_path, method) { method == 'GET' })
+      skipped_plan = described_class.for(oad, skip_route: ->(_path, method) { method == 'GET' }, query_parameter_coverage: true)
       skipped_route = skipped_plan.routes.find { |r| r.request_method == 'GET' }
 
       skipped_plan.track_request(covered_request_for('/items/1?sort=asc'))
@@ -162,7 +162,8 @@ RSpec.describe(OpenapiFirst::Test::Coverage::Plan) do
     end
 
     it('reports covered, uncovered, and skipped query parameters in TerminalReporter') do
-      plan_with_skip = described_class.for(oad, skip_route: ->(_path, method) { method == 'POST' })
+      plan_with_skip = described_class.for(oad, skip_route: ->(_path, method) { method == 'POST' },
+                                                query_parameter_coverage: true)
       plan_with_skip.track_request(covered_request_for('/items/1?sort=asc'))
       result = OpenapiFirst::Test::Coverage::Result.new(plans: [plan_with_skip], coverage: plan_with_skip.coverage)
 
@@ -181,6 +182,75 @@ RSpec.describe(OpenapiFirst::Test::Coverage::Plan) do
       expect(verbose_output.string).to(include('?filter'))
       expect(verbose_output.string).to(include('?dry_run'))
       expect(verbose_output.string).to(include('Skipped!'))
+    end
+
+    it('does not print query parameters of a route that was never requested') do
+      plan.track_request(covered_request_for('/items/1?dry_run=true', method: 'POST', headers: { 'CONTENT_TYPE' => 'application/json' }, input: '{}'))
+      result = OpenapiFirst::Test::Coverage::Result.new(plans: [plan], coverage: plan.coverage)
+
+      [false, true].each do |verbose|
+        output = StringIO.new
+        OpenapiFirst::Test::Coverage::TerminalReporter.new(verbose:, focused: false, logger: Logger.new(output)).report(result)
+        expect(output.string).to(include('❌ GET /items/{id}'))
+        expect(output.string).not_to(match(/\?(sort|filter|legacy)/))
+      end
+    end
+
+    context('when query_parameter_coverage is off') do
+      let(:plan) { described_class.for(oad, skip_route: ->(_path, method) { method == 'POST' }) }
+
+      it('still lists and tracks query parameters') do
+        plan.track_request(covered_request_for('/items/1?sort=asc'))
+
+        expect(get_route.query_parameters.map(&:name)).to(eq(%w[sort filter legacy]))
+        expect(get_route.query_parameters.find { _1.name == 'sort' }).to(be_finished)
+      end
+
+      it('leaves them out of plan.tasks, route.finished? and plan.done?') do
+        plan.track_request(covered_request_for('/items/1'))
+        plan.track_response(covered_response_for('/items/1', status: 200))
+
+        expect(plan.tasks.grep(OpenapiFirst::Test::Coverage::QueryParameterTask)).to(be_empty)
+        expect(get_route).to(be_finished)
+        expect(plan).to(be_done)
+        expect(plan.coverage).to(eq(100))
+      end
+
+      it('prints uncovered query parameters as a note, not as an error') do
+        plan.track_request(covered_request_for('/items/1?sort=asc'))
+        result = OpenapiFirst::Test::Coverage::Result.new(plans: [plan], coverage: plan.coverage)
+
+        output = StringIO.new
+        OpenapiFirst::Test::Coverage::TerminalReporter.new(verbose: false, logger: Logger.new(output)).report(result)
+
+        expect(output.string).to(include('  ?filter – Not covered'))
+        expect(output.string).not_to(include('Not covered!'))
+        expect(output.string).not_to(include('❌ ?'))
+      end
+    end
+
+    context('with a query parameter that has a default') do
+      let(:spec) do
+        {
+          'openapi' => '3.1.0',
+          'paths' => {
+            '/items' => {
+              'get' => {
+                'parameters' => [
+                  { 'name' => 'page', 'in' => 'query', 'schema' => { 'type' => 'integer', 'default' => 1 } }
+                ],
+                'responses' => { '200' => { 'description' => 'ok' } }
+              }
+            }
+          }
+        }
+      end
+
+      it('counts the parameter as covered by any valid request') do
+        plan.track_request(covered_request_for('/items'))
+
+        expect(get_route.query_parameters.first).to(be_finished)
+      end
     end
   end
 end

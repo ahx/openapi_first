@@ -41,7 +41,7 @@ module OpenapiFirst
 
             format_requests(route.requests)
 
-            format_query_parameters(route.query_parameters)
+            format_query_parameters(route)
 
             format_responses(route.responses)
           end
@@ -67,15 +67,21 @@ module OpenapiFirst
           end
         end
 
-        def format_query_parameters(query_parameters)
-          query_parameters.each do |param|
-            if param.skipped?
-              log_skipped "  ?#{param.name} – Skipped!" if verbose
-            elsif param.finished?
-              log_success "  ✓  ?#{param.name}" if verbose
-            else
-              log_error "  ❌ ?#{param.name} – Not covered!"
-            end
+        def format_query_parameters(route)
+          return unless route.skipped? || route.requests.any?(&:requested?)
+
+          route.query_parameters.each { format_query_parameter(_1, counted: route.query_parameter_coverage) }
+        end
+
+        def format_query_parameter(param, counted:)
+          if param.skipped?
+            log_skipped "  ?#{param.name} – Skipped!" if verbose
+          elsif param.finished?
+            log_success "  ✓  ?#{param.name}" if verbose
+          elsif counted
+            log_error "  ❌ ?#{param.name} – Not covered!"
+          else
+            log_skipped "  ?#{param.name} – Not covered"
           end
         end
 

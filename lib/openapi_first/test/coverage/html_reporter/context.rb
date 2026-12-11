@@ -107,7 +107,8 @@ module OpenapiFirst
           end
 
           def uncovered_query_parameters?(route)
-            any_request_made?(route) && route.tracked_query_parameters.any? { |p| !p.finished? }
+            route.query_parameter_coverage && any_request_made?(route) &&
+              route.tracked_query_parameters.any? { |p| !p.finished? }
           end
         end
       end

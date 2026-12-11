@@ -31,10 +31,10 @@ module OpenapiFirst
 
       class << self
         # @api private
-        def start(skip_response: nil, skip_route: nil)
+        def start(skip_response: nil, skip_route: nil, query_parameter_coverage: false)
           return if @drb_uri
 
-          tracker = Tracker.new(Test.definitions, skip_response:, skip_route:)
+          tracker = Tracker.new(Test.definitions, skip_response:, skip_route:, query_parameter_coverage:)
 
           # We need a custom DRbServer (not using DRb.start_service) because otherwise
           # we'd conflict with Rails's DRb server

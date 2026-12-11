@@ -356,6 +356,16 @@ OpenapiFirst::Test.setup do |test|
 end
 ```
 
+Query parameters are listed in the coverage reports, but by default they do not count toward coverage. Turn this on to require that tests send each declared query parameter:
+
+```ruby
+OpenapiFirst::Test.setup do |test|
+  test.query_parameter_coverage = true
+end
+```
+
+With `query_parameter_coverage` on, a query parameter counts as covered once a valid request has used it, and uncovered parameters lower the coverage and make a route count as not covered. A parameter with a schema `default` counts as covered by any valid request, because validation inserts the default value.
+
 ### Test assertions
 
 > [!WARNING]
