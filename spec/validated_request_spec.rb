@@ -214,8 +214,8 @@ RSpec.describe OpenapiFirst::ValidatedRequest do
   end
 
   describe '#operation' do
-    it 'returns returns the operation object Hash of the Openapi document' do
-      operation = { 'operationId' => 'createPets' }
+    it 'returns the operation of the request definition' do
+      operation = instance_double(OpenapiFirst::Operation)
       request = described_class.new(
         Rack::Request.new(Rack::MockRequest.env_for('/')),
         parsed_request:,

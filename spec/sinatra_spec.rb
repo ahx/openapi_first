@@ -365,14 +365,27 @@ RSpec.describe OpenapiFirst::Sinatra do
     end
   end
 
-  it 'raises if the description uses the same operationId for different routes' do
-    duplicate = File.expand_path('data/sinatra-duplicate-operation-id.yaml', __dir__)
-    expect do
+  context 'when the description uses the same operationId for different routes' do
+    let(:duplicate) { File.expand_path('data/duplicate-operation-id.yaml', __dir__) }
+
+    def build_app(spec)
       Class.new(Sinatra::Base) do
         register OpenapiFirst::Sinatra
-        openapi duplicate
+        openapi spec
       end
-    end.to raise_error(OpenapiFirst::Error, /listThings/)
+    end
+
+    it 'warns when loading' do
+      expect { build_app(duplicate) }.to output(/operationId "listThings" is used for/).to_stderr
+    end
+
+    it 'raises when defining a route for the duplicated operationId' do
+      app = nil
+      expect { app = build_app(duplicate) }.to output.to_stderr
+
+      expect { app.operation(:listThings) { 'never' } }
+        .to raise_error(OpenapiFirst::Error, %r{operationId "listThings" is used for GET /pets and GET /things})
+    end
   end
 
   context 'with the operation_url helper' do

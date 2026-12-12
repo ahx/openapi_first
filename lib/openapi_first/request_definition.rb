@@ -8,18 +8,18 @@ require_relative 'request_body_parsers'
 
 module OpenapiFirst
   # Represents one request definition of an OpenAPI description.
-  # Note that this is not the same as an OpenAPI 3.x Operation.
+  # Note that this is not the same as an OpenAPI 3.x Operation, which is represented by {Operation}.
   # An 3.x Operation object can accept multiple requests, because it can handle multiple content-types.
   # This class represents one of those requests.
   class RequestDefinition
     # @api private
-    def initialize(path:, request_method:, operation_object:, # rubocop:disable Metrics/MethodLength,Metrics/ParameterLists
+    def initialize(path:, request_method:, operation:, # rubocop:disable Metrics/MethodLength,Metrics/ParameterLists
                    parameters:, content_type:, content_schema:, required_body:, key:, encoding: nil)
       @path = path
       @request_method = request_method
       @content_type = content_type
       @content_schema = content_schema
-      @operation = operation_object
+      @operation = operation
       @allow_empty_content = content_type.nil? || required_body == false
       @key = key
       @parameters = parameters.all
@@ -44,7 +44,7 @@ module OpenapiFirst
     # @!attribute [r] content_schema
     #   @return [#value, nil] The schema of the request body. Its `value` is the JSON Schema Hash.
     # @!attribute [r] operation
-    #   @return [Hash] The raw OpenAPI 3 operation object
+    #   @return [Operation] The OpenAPI 3 operation this request belongs to
     # @!attribute [r] request_method
     #   @return [String] The lowercase HTTP method, e.g. "get"
     # @!attribute [r] path
@@ -74,7 +74,7 @@ module OpenapiFirst
 
     # @return [String, nil] The OpenAPI 3 operationId
     def operation_id
-      @operation['operationId']
+      @operation.operation_id
     end
 
     private

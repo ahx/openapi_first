@@ -406,6 +406,18 @@ require 'openapi_first'
 definition = OpenapiFirst.load('openapi.yaml')
 ```
 
+Inspect its operations:
+
+```ruby
+definition.operations # => All operations (OpenapiFirst::Operation)
+operation = definition.operation('showPetById') # Raises ArgumentError if no operation has this operationId
+operation.path # => "/pets/{petId}"
+operation.request_method # => "GET"
+operation.requests # => One request definition per request content type
+operation.responses
+operation['security'] # Reads fields of the Operation Object
+```
+
 ### Validate request
 
 ```ruby
@@ -421,9 +433,11 @@ validated_request.parsed_path_parameters
 validated_request.parsed_headers
 validated_request.parsed_cookies
 validated_request.parsed_params # Merged parsed path, query parameters and request body
-# Access the Openapi 3 Operation Object Hash
-validated_request.operation['x-foo']
-validated_request.operation['operationId'] => "getStuff"
+# Access the OpenAPI 3 Operation (OpenapiFirst::Operation)
+validated_request.operation.operation_id # => "getStuff"
+validated_request.operation.request_method # => "GET"
+validated_request.operation['x-foo'] # Reads fields of the Operation Object
+validated_request.operation.dig('requestBody', 'required')
 # or the whole request definition
 validated_request.request_definition.path # => "/pets/{petId}"
 validated_request.request_definition.operation_id # => "showPetById"

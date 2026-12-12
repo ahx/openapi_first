@@ -29,7 +29,7 @@ module OpenapiFirst
     def_delegator :request_definition, :operation_id
 
     # @!method operation
-    # @return [Hash] The raw OpenAPI 3 operation object
+    # @return [Operation, nil] The OpenAPI 3 operation of this request
     def_delegator :request_definition, :operation
 
     # @return [Hash] Query parameters and values that are not defined in the OpenAPI spec.

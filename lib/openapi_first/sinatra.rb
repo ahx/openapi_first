@@ -8,7 +8,6 @@ rescue LoadError
 end
 # simplecov:disable
 
-require 'did_you_mean'
 require 'openapi_first'
 
 module OpenapiFirst
@@ -63,13 +62,12 @@ module OpenapiFirst
   # path matching. Avoid path shapes where the two routers disagree.
   module Sinatra
     # The configuration lives in Sinatra settings (rather than plain instance variables) so a
-    # subclass of a configured app inherits the loaded description and its operation index.
+    # subclass of a configured app inherits the loaded description.
     def self.registered(app)
       app.helpers(Helpers)
       # Declared up front so the reader methods exist (returning nil) before #openapi runs,
       # which keeps the "call `openapi` first" guard in #operation working.
       app.set :openapi_definition, nil
-      app.set :openapi_operations_index, nil
       app.set :openapi_error_response, nil
     end
 
@@ -85,7 +83,6 @@ module OpenapiFirst
 
       definition = OpenapiFirst.load(spec)
       set :openapi_definition, definition
-      set :openapi_operations_index, build_operation_index(definition)
       set :openapi_error_response, OpenapiFirst.configuration.request_validation_error_response
       definition
     end
@@ -105,29 +102,18 @@ module OpenapiFirst
     # @param operation_id [String, Symbol] An operationId present in the API description.
     # @raise [OpenapiFirst::Error] if {#openapi} has not been called yet.
     # @raise [ArgumentError] if the operationId is not defined in the API description.
+    # @raise [OpenapiFirst::Error] if more than one operation has this operationId.
     def operation(operation_id, &block)
-      unless openapi_operations_index
+      unless openapi_definition
         raise OpenapiFirst::Error, 'Call `openapi` with your API description before defining operations.'
       end
 
-      request_method, path = openapi_operations_index.fetch(operation_id.to_s) do
-        raise ArgumentError, unknown_operation_message(operation_id.to_s)
-      end
-      public_send(request_method.downcase, sinatra_pattern(path), &operation_handler(path, block))
+      operation = openapi_definition.operation(operation_id)
+      path = operation.path
+      public_send(operation.request_method.downcase, sinatra_pattern(path), &operation_handler(path, block))
     end
 
     private
-
-    def unknown_operation_message(operation_id)
-      defined_ids = openapi_operations_index.keys
-      message = "Operation #{operation_id.inspect} is not defined in #{openapi_definition.key}."
-      suggestions = ::DidYouMean::SpellChecker.new(dictionary: defined_ids).correct(operation_id)
-      message << if suggestions.any?
-                   " Did you mean #{suggestions.map(&:inspect).join(' or ')}?"
-                 else
-                   " Defined operationIds are: #{defined_ids.join(', ')}."
-                 end
-    end
 
     def operation_handler(path_template, block)
       param_names = PathTemplate.variable_names(path_template)
@@ -145,25 +131,6 @@ module OpenapiFirst
 
     def sinatra_pattern(path)
       PathTemplate.expand(path) { |name| ":#{name.gsub(/[^A-Za-z0-9_]/, '_')}" }
-    end
-
-    def build_operation_index(definition)
-      definition.routes.each_with_object({}) do |route, index|
-        route.requests.each do |request|
-          operation_id = request.operation_id
-          next unless operation_id
-
-          entry = [route.request_method, route.path]
-          existing = index[operation_id]
-          if existing && existing != entry
-            raise OpenapiFirst::Error,
-                  "operationId #{operation_id.inspect} is used for #{existing.join(' ')} and " \
-                  "#{entry.join(' ')} in #{definition.key}. operationIds must be unique."
-          end
-
-          index[operation_id] = entry
-        end
-      end
     end
 
     # Helpers available inside route blocks.
@@ -197,6 +164,7 @@ module OpenapiFirst
       # @param path_params [Hash] Path-parameter values keyed by name (String or Symbol).
       # @return [String] Absolute URL for the operation.
       # @raise [ArgumentError] if the operationId is unknown or a required path parameter is missing.
+      # @raise [OpenapiFirst::Error] if more than one operation has this operationId.
       def operation_url(operation_id, path_params = {})
         url(settings.openapi_definition.path_for(path_params, operation_id:))
       end
