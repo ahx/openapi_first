@@ -120,6 +120,8 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
       expect(html).to include('response-summary problem')
       expect(html).to include('⚠️')
       expect(html).to include('1 response(s) not covered')
+      expect(html).to include('<details class="route is-uncovered">')
+      expect(html).to include('<details class="task-group responses" open>')
     end
   end
 
@@ -244,6 +246,7 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
       expect(html).to include('?limit')
       expect(html).to include('Query parameter not covered')
       expect(html).to include('1 query param(s) not covered')
+      expect(html).to include('<details class="task-group query-parameters" open>')
     end
 
     context 'when query_parameter_coverage is off' do
@@ -257,6 +260,7 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
         expect(html).to include('?species')
         expect(html).to include('?limit')
         expect(html).not_to include('query param(s) not covered')
+        expect(html).to include('<details class="task-group query-parameters">')
       end
     end
 

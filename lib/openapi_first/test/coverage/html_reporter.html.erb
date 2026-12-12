@@ -34,7 +34,7 @@
     <% requests = request_items(route) -%>
     <% responses = response_items(route) -%>
     <% query_parameters = query_parameter_items(route) -%>
-    <details class="route <%= route_class(route) %>"<%= ' open' if any_request_made?(route) && !route.finished? %>>
+    <details class="route <%= route_class(route) %>">
       <summary>
         <span class="method"><%= h route.request_method.upcase %></span>
         <span class="path"><%= h route.path %></span>
@@ -80,7 +80,7 @@
         </ul>
         <% end -%>
         <% unless query_parameters.empty? -%>
-        <details class="task-group query-parameters">
+        <details class="task-group query-parameters"<%= ' open' if open_query_parameters?(route) %>>
           <summary>
             Query parameters (<%= covered_query_parameters_count(route) %>/<%= route.tracked_query_parameters.size %> covered)
           </summary>
@@ -108,7 +108,7 @@
         </details>
         <% end -%>
         <% unless responses.empty? -%>
-        <details class="task-group responses">
+        <details class="task-group responses"<%= ' open' if open_responses?(route) %>>
           <summary>
             Responses (<%= covered_responses_count(route) %>/<%= route.tracked_responses.size %> covered)
             <% if route.skipped_responses.any? -%>

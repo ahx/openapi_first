@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added: `OpenapiFirst::Test` lists query parameters in the coverage reports. With `test.query_parameter_coverage = true` they also count toward coverage, `minimum_coverage` and whether a route is covered. This is off by default. A parameter with a schema `default` counts as covered by any valid request.
+- Added: `OpenapiFirst::Test` lists query parameters in the coverage reports. With `test.query_parameter_coverage = true` they also count toward coverage, `minimum_coverage` and whether a route is covered. This is off by default. (thanks @felixe-lgtm)
 
 ## 4.5.1
 

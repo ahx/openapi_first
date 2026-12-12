@@ -58,6 +58,14 @@ module OpenapiFirst
             "#{parts.join(', ')} not covered"
           end
 
+          def open_query_parameters?(route)
+            route.query_parameter_coverage && route.tracked_query_parameters.any? { !_1.finished? }
+          end
+
+          def open_responses?(route)
+            route.tracked_responses.any? { !_1.finished? }
+          end
+
           def route_class(route)
             return 'is-skipped' if route.skipped?
 
