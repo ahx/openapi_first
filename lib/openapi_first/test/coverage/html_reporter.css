@@ -37,8 +37,8 @@ body {
   background: var(--bg-primary);
   color: var(--text-primary);
   margin: 0;
-  padding: 1rem 2rem;
-  line-height: 1.6;
+  padding: 0.75rem 1.25rem;
+  line-height: 1.4;
 }
 
 .page-header {
@@ -149,8 +149,8 @@ body:has(#filter-covered:not(:checked)):has(
 
 details.plan {
   border: 1px solid var(--border-default);
-  padding: 1.25rem 1.5rem;
-  margin-block-end: 1.5rem;
+  padding: 0.75rem 1rem;
+  margin-block-end: 1rem;
   background: var(--bg-secondary);
 }
 
@@ -213,13 +213,19 @@ details.route > summary {
   cursor: pointer;
   list-style: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
-  padding-block: 0.2rem;
+  gap: 0 0.4rem;
+  padding-block: 0.1rem;
+  padding-inline-start: 1.1rem;
+  position: relative;
   user-select: none;
 
   &::before {
     content: "▶";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0.25rem;
     font-size: var(--font-size-xs);
     color: var(--text-muted);
     transition: transform 0.15s ease;
@@ -235,6 +241,9 @@ details.route > summary {
   color: var(--text-muted);
   text-transform: none;
   letter-spacing: 0;
+  padding-inline-start: var(--tree-indent);
+  padding-block-end: 0.15rem;
+  border-inline-start: 2px solid var(--border-default);
 }
 
 .request-status,
@@ -245,7 +254,8 @@ details.route > summary {
 }
 
 .route-content {
-  margin-block-start: 0.4rem;
+  margin-block-start: 0.15rem;
+  margin-block-end: 0.25rem;
 }
 
 ul.tasks {
@@ -299,6 +309,47 @@ li {
 .status {
   color: var(--text-primary);
   min-width: 3ch;
+}
+
+details.task-group {
+  padding-inline-start: var(--tree-indent);
+  border-inline-start: 2px solid var(--border-default);
+}
+
+details.task-group > summary {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-block: 0.1rem;
+  user-select: none;
+
+  &::before {
+    content: "▶";
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+  }
+
+  details[open] > &::before {
+    transform: rotate(90deg);
+  }
+}
+
+.query-param {
+  color: var(--text-primary);
+
+  &.skipped {
+    color: var(--color-skipped);
+  }
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
 }
 
 .content-type {

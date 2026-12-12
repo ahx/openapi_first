@@ -3,6 +3,7 @@
 require_relative 'route_task'
 require_relative 'response_task'
 require_relative 'request_task'
+require_relative 'query_parameter_task'
 
 module OpenapiFirst
   module Test
@@ -13,7 +14,7 @@ module OpenapiFirst
       class Plan
         class UnknownRequestError < StandardError; end
 
-        def self.for(oad, skip_response: nil, skip_route: nil)
+        def self.for(oad, skip_response: nil, skip_route: nil, query_parameter_coverage: false)
           plan = new(definition_key: oad.key, filepath: oad.filepath, title: oad.title)
           oad.routes.each do |route|
             plan.add_route request_method: route.request_method,
@@ -21,7 +22,8 @@ module OpenapiFirst
                            requests: route.requests,
                            responses: route.responses,
                            skipped: skip_route ? skip_route[route.path, route.request_method] : false,
-                           skip_response:
+                           skip_response:,
+                           query_parameter_coverage:
           end
           plan
         end
@@ -79,15 +81,34 @@ module OpenapiFirst
           skipped_responses.count
         end
 
-        def add_route(request_method:, path:, requests:, responses:, skipped: false, skip_response: nil)
-          request_tasks = requests.to_a.map { |request| add_task RequestTask.new(request, skipped:) }
+        def add_route(request_method:, path:, requests:, responses:, skipped: false, skip_response: nil,
+                      query_parameter_coverage: false)
+          request_defs = requests.to_a
+          query_parameters = build_query_parameter_tasks(request_defs, request_method:, path:, skipped:,
+                                                                       query_parameter_coverage:)
+          query_parameters_by_name = query_parameters.to_h { |task| [task.name, task] }
+          request_tasks = request_defs.map do |request|
+            add_task RequestTask.new(request, skipped:, query_parameters: query_parameters_by_name)
+          end
           response_tasks = responses.to_a.map do |response|
             add_task ResponseTask.new(response, skipped: skipped || (skip_response ? skip_response[response] : false))
           end
-          @routes << RouteTask.new(path:, request_method:, requests: request_tasks, responses: response_tasks)
+          @routes << RouteTask.new(path:, request_method:, requests: request_tasks, responses: response_tasks,
+                                   query_parameters:, query_parameter_coverage:)
         end
 
         private
+
+        def build_query_parameter_tasks(request_defs, request_method:, path:, skipped:, query_parameter_coverage:)
+          request_defs
+            .flat_map(&:parameters)
+            .select { |param| param.location == 'query' }
+            .uniq(&:name)
+            .map do |param|
+              task = QueryParameterTask.new(param, key: "#{request_method.upcase} #{path}?#{param.name}", skipped:)
+              query_parameter_coverage ? add_task(task) : task
+            end
+        end
 
         def add_task(task)
           index[task.key] = task unless task.skipped?

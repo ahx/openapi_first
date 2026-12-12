@@ -126,7 +126,11 @@ module OpenapiFirst
       install
       yield configuration if block_given?
 
-      Coverage.start(skip_response: configuration.skip_response_coverage, skip_route: configuration.skip_coverage)
+      Coverage.start(
+        skip_response: configuration.skip_response_coverage,
+        skip_route: configuration.skip_coverage,
+        query_parameter_coverage: configuration.query_parameter_coverage
+      )
 
       if definitions.empty?
         raise NotRegisteredError,

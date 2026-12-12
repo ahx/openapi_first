@@ -120,6 +120,8 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
       expect(html).to include('response-summary problem')
       expect(html).to include('⚠️')
       expect(html).to include('1 response(s) not covered')
+      expect(html).to include('<details class="route is-uncovered">')
+      expect(html).to include('<details class="task-group responses" open>')
     end
   end
 
@@ -167,7 +169,7 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
       html, = run_reporter(build_result(plan))
       expect(html).to include('class="route is-covered"')
       expect(html).not_to include('response(s) not covered')
-      expect(html).to include('1 response(s) skipped')
+      expect(html).to include('1 skipped')
     end
 
     it 'warns that a request was skipped entirely' do
@@ -192,5 +194,92 @@ RSpec.describe OpenapiFirst::Test::Coverage::HtmlReporter do
       html, = run_reporter(result)
       expect(html).to include('did not detect any API requests')
     end
+  end
+
+  context 'with query parameters' do
+    let(:spec) do
+      {
+        'openapi' => '3.1.0',
+        'paths' => {
+          '/pets' => {
+            'get' => {
+              'parameters' => [
+                { 'name' => 'species', 'in' => 'query', 'schema' => { 'type' => 'string' } },
+                { 'name' => 'limit', 'in' => 'query', 'schema' => { 'type' => 'integer' } }
+              ],
+              'responses' => { '200' => { 'description' => 'ok' } }
+            }
+          }
+        }
+      }
+    end
+
+    let(:valid_request_with_query) do
+      rack_req = Rack::Request.new(Rack::MockRequest.env_for('/pets?species=dog'))
+      validated = oad.validate_request(rack_req)
+      OpenapiFirst::Test::Coverage::CoveredRequest.new(
+        key: validated.request_definition.key,
+        error: validated.error,
+        query_parameters: validated.parsed_query.keys
+      )
+    end
+
+    let(:plan) { OpenapiFirst::Test::Coverage::Plan.for(oad, query_parameter_coverage: true) }
+
+    let(:covered_pets_response) do
+      OpenapiFirst::Test::Coverage::CoveredResponse.new(
+        key: oad.validate_response(
+          Rack::Request.new(Rack::MockRequest.env_for('/pets?species=dog')),
+          Rack::Response.new([], 200)
+        ).response_definition.key,
+        error: nil
+      )
+    end
+
+    it 'renders covered and uncovered query parameters in the route details' do
+      plan.track_request(valid_request_with_query)
+      plan.track_response(covered_pets_response)
+      html, = run_reporter(build_result(plan))
+
+      expect(html).to include('Query parameters (1/2 covered)')
+      expect(html).to include('?species')
+      expect(html).to include('?limit')
+      expect(html).to include('Query parameter not covered')
+      expect(html).to include('1 query param(s) not covered')
+      expect(html).to include('<details class="task-group query-parameters" open>')
+    end
+
+    context 'when query_parameter_coverage is off' do
+      let(:plan) { OpenapiFirst::Test::Coverage::Plan.for(oad) }
+
+      it 'lists query parameters without the not-covered summary' do
+        plan.track_request(valid_request_with_query)
+        plan.track_response(covered_pets_response)
+        html, = run_reporter(build_result(plan))
+
+        expect(html).to include('?species')
+        expect(html).to include('?limit')
+        expect(html).not_to include('query param(s) not covered')
+        expect(html).to include('<details class="task-group query-parameters">')
+      end
+    end
+
+    it 'renders skipped query parameters when the route is skipped' do
+      skipped_plan = OpenapiFirst::Test::Coverage::Plan.for(
+        oad, skip_route: ->(_path, _method) { true }, query_parameter_coverage: true
+      )
+      html, = run_reporter(build_result(skipped_plan))
+
+      expect(html).to include('?species')
+      expect(html).to include('?limit')
+      expect(html).not_to match(/[✅❌] \?(species|limit)/)
+    end
+  end
+
+  it 'renders no query parameters for a route without query parameters' do
+    html, = run_reporter(build_result(plan))
+
+    expect(html).not_to include('✅ ?')
+    expect(html).not_to include('❌ ?')
   end
 end

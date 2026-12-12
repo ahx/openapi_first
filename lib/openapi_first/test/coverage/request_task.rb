@@ -11,9 +11,10 @@ module OpenapiFirst
 
         def_delegators :@request, :key, :path, :request_method, :content_type
 
-        def initialize(request_definition, skipped: false)
+        def initialize(request_definition, skipped: false, query_parameters: {})
           @request = request_definition
           @skipped = skipped
+          @query_parameters = query_parameters
           @requested = false
           @last_error_message = nil
         end
@@ -22,8 +23,12 @@ module OpenapiFirst
 
         def track(validated_request)
           @requested = true
-          @valid ||= true if validated_request.valid?
-          @last_error_message = validated_request.error.exception_message unless validated_request.valid?
+          if validated_request.valid?
+            @valid = true
+            validated_request.query_parameters.each { |name| @query_parameters[name]&.track }
+          else
+            @last_error_message = validated_request.error.exception_message
+          end
         end
 
         def skipped?

@@ -4,7 +4,13 @@ module OpenapiFirst
   module Test
     module Coverage
       # @api private
-      RouteTask = Data.define(:path, :request_method, :requests, :responses) do
+      RouteTask = Data.define(:path, :request_method, :requests, :responses, :query_parameters,
+                              :query_parameter_coverage) do
+        def initialize(path:, request_method:, requests:, responses:, query_parameters: [],
+                       query_parameter_coverage: false)
+          super
+        end
+
         def skipped?
           requests.all?(&:skipped?)
         end
@@ -15,6 +21,10 @@ module OpenapiFirst
 
         def tracked_responses
           responses.reject(&:skipped?)
+        end
+
+        def tracked_query_parameters
+          query_parameters.reject(&:skipped?)
         end
 
         def skipped_requests
@@ -28,7 +38,9 @@ module OpenapiFirst
         def finished?
           return false if skipped?
 
-          tracked_requests.all?(&:finished?) && tracked_responses.all?(&:finished?)
+          tracked_requests.all?(&:finished?) &&
+            tracked_responses.all?(&:finished?) &&
+            (!query_parameter_coverage || tracked_query_parameters.all?(&:finished?))
         end
 
         def summary

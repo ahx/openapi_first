@@ -59,6 +59,41 @@ RSpec.describe OpenapiFirst::Test::Coverage do
 
       specify { expect(result.coverage).to eq(50) }
     end
+
+    context 'with query parameters' do
+      let(:definition) do
+        OpenapiFirst.parse(YAML.load(%(
+          openapi: 3.1.0
+          info:
+            title: Dice
+            version: 1
+          paths:
+            "/roll":
+              get:
+                parameters:
+                  - name: sides
+                    in: query
+                    schema:
+                      type: integer
+                  - name: count
+                    in: query
+                    schema:
+                      type: integer
+                responses:
+                  '200':
+                    description: ok
+        )))
+      end
+
+      it 'tracks covered and uncovered query parameters across coverage tracking' do
+        req = Rack::Request.new(Rack::MockRequest.env_for('/roll?sides=6', method: 'GET'))
+        definition.validate_request(req)
+
+        query_params = result.plans.first.routes.first.query_parameters
+        expect(query_params.select(&:finished?).map(&:name)).to eq(['sides'])
+        expect(query_params.reject(&:finished?).map(&:name)).to eq(['count'])
+      end
+    end
   end
 
   describe '.start' do
@@ -76,7 +111,7 @@ RSpec.describe OpenapiFirst::Test::Coverage do
     it 'ignores unregistered OADs' do
       oad = double(key: 'unknown')
       described_class.track_request(
-        double(:request, known?: true, request_definition: double(key: nil), error: nil),
+        double(:request, known?: true, request_definition: double(key: nil), error: nil, parsed_query: {}),
         oad
       )
     end

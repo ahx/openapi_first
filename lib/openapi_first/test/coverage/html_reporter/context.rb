@@ -46,9 +46,24 @@ module OpenapiFirst
           def route_status(route)
             return :skipped if route.skipped?
             return :request_problem if route.tracked_requests.none?(&:finished?)
-            return :responses_problem if any_request_made?(route) && route.tracked_responses.any? { |r| !r.finished? }
+            return :problem if uncovered_responses?(route) || uncovered_query_parameters?(route)
 
             :ok
+          end
+
+          def route_problems_summary(route)
+            parts = []
+            parts << "#{uncovered_responses_count(route)} response(s)" if uncovered_responses?(route)
+            parts << "#{uncovered_query_parameters_count(route)} query param(s)" if uncovered_query_parameters?(route)
+            "#{parts.join(', ')} not covered"
+          end
+
+          def open_query_parameters?(route)
+            route.query_parameter_coverage && route.tracked_query_parameters.any? { !_1.finished? }
+          end
+
+          def open_responses?(route)
+            route.tracked_responses.any? { !_1.finished? }
           end
 
           def route_class(route)
@@ -61,6 +76,18 @@ module OpenapiFirst
             route.tracked_responses.count { |r| !r.finished? }
           end
 
+          def covered_responses_count(route)
+            route.tracked_responses.count(&:finished?)
+          end
+
+          def uncovered_query_parameters_count(route)
+            route.tracked_query_parameters.count { |p| !p.finished? }
+          end
+
+          def covered_query_parameters_count(route)
+            route.tracked_query_parameters.count(&:finished?)
+          end
+
           def request_items(route)
             return route.requests if route.skipped?
             return [] unless any_request_made?(route) && route.requests.any?(&:content_type)
@@ -70,6 +97,10 @@ module OpenapiFirst
 
           def response_items(route)
             route.responses
+          end
+
+          def query_parameter_items(route)
+            route.query_parameters
           end
 
           def h(text)
@@ -89,6 +120,17 @@ module OpenapiFirst
             end
 
             "All responses invalid! (#{response.last_error_message.inspect})" unless response.any_valid_response?
+          end
+
+          private
+
+          def uncovered_responses?(route)
+            any_request_made?(route) && route.tracked_responses.any? { |r| !r.finished? }
+          end
+
+          def uncovered_query_parameters?(route)
+            route.query_parameter_coverage && any_request_made?(route) &&
+              route.tracked_query_parameters.any? { |p| !p.finished? }
           end
         end
       end
