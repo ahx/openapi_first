@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 4.6.0
+
+Query parameter coverage and an internal operation object.
+
 - Added: `OpenapiFirst::Test` lists query parameters in the coverage reports. With `test.query_parameter_coverage = true` they also count toward coverage, `minimum_coverage` and whether a route is covered. This is off by default. (thanks @felixe-lgtm)
 - Added: `OpenapiFirst::Operation` represents one OpenAPI operation, one path and HTTP method. It has `operation_id`, `path`, `request_method`. `Definition#operations` returns all operations and `Definition#operation(operation_id)` looks one up by operationId. It raises an `ArgumentError` for an unknown operationId.
 - Changed: `ValidatedRequest#operation` and `RequestDefinition#operation` return an `OpenapiFirst::Operation` instead of the raw operation Hash. The Operation supports the common Hash readers `[]`, `dig`, `fetch`, and `key?`, so reads like `request.operation['security']` keep working. Other Hash methods such as `each` or `to_h` are not supported.
